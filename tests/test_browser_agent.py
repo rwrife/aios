@@ -787,21 +787,41 @@ class BrowserAgentTests(unittest.TestCase):
     @patch("aios.agent.toolhost.list_tools", return_value={
         "tools": [application_tool(("calculator",))], "warnings": []})
     def test_application_create_defaults_routine_metadata_from_user_request(self, _list_tools):
-        for request, arguments, expected_title in (
+        for request, arguments, expected_title, expected_runtime, expected_template in (
             (
                 "create a calculator app",
                 {"action": "create"},
                 "Calculator",
+                "native",
+                "calculator",
             ),
             (
                 "I need a note taking application",
                 {"action": "create"},
                 "Note Taking",
+                "web",
+                None,
             ),
             (
                 "create a todo list app",
                 {"action": "create", "runtime": "native", "template": "calculator"},
                 "Todo List",
+                "web",
+                None,
+            ),
+            (
+                "create a web calculator app",
+                {"action": "create"},
+                "Calculator",
+                "web",
+                None,
+            ),
+            (
+                "create a native calculator app",
+                {"action": "create"},
+                "Calculator",
+                "native",
+                "calculator",
             ),
         ):
             with self.subTest(request=request):
@@ -817,15 +837,36 @@ class BrowserAgentTests(unittest.TestCase):
                     **arguments,
                     "title": expected_title,
                     "request": request,
+                    "runtime": expected_runtime,
                 }
-                if "native" in request:
-                    expected.update({"runtime": "native", "template": "calculator"})
+                if expected_template is not None:
+                    expected["template"] = expected_template
                 else:
-                    expected.update({"runtime": "web"})
                     expected.pop("template", None)
                 call.assert_called_once_with("tools.sock", "application", expected)
                 self.assertNotIn("title", arguments)
                 self.assertNotIn("request", arguments)
+
+    @patch("aios.agent.toolhost.list_tools", return_value={
+        "tools": [application_tool()], "warnings": []})
+    def test_calculator_defaults_to_web_when_native_template_is_unavailable(self, _list_tools):
+        session = agent.AgentSession(
+            [{"role": "user", "content": "create a calculator app"}],
+            "tools.sock",
+            catalog=[],
+        )
+        session.tools()
+        with patch("aios.agent.toolhost.call", return_value={"id": "draft-1"}) as call:
+            self.assertEqual(
+                session.dispatch("application", {"action": "create"}),
+                {"id": "draft-1"},
+            )
+        call.assert_called_once_with("tools.sock", "application", {
+            "action": "create",
+            "title": "Calculator",
+            "request": "create a calculator app",
+            "runtime": "web",
+        })
 
     @patch("aios.agent.core.load_config", return_value={"mode": "local", "model": "test"})
     @patch("aios.agent.toolhost.list_tools", return_value={

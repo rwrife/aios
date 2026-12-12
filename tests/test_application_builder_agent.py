@@ -151,8 +151,8 @@ class _ModelState:
         _require('Activated skill: "application-builder"' in prompt, "Application builder was not active.")
         _require("Search first for an existing cached app" in prompt, "Shipped cache-first instructions were absent.")
         _require("Inspect the advertised `application` tool schema" in prompt, "Schema inspection instructions were absent.")
-        _require("Use a native runtime only when the user explicitly requests native" in prompt,
-                 "Explicit native capability instructions were absent.")
+        _require("Prefer an advertised native template for a matching simple utility" in prompt,
+                 "Native template preference instructions were absent.")
         _require("self-contained `index.html`" in prompt, "Web fallback instructions were absent.")
         _require("finish by launching it in the same turn" in prompt, "Base launch policy was absent.")
         _require("Publication is optional and separate" in prompt, "Optional publication instructions were absent.")

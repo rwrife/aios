@@ -572,6 +572,8 @@ class AgentSession:
                 r"\bcalculator\b", request, re.IGNORECASE) is not None
             native_requested = re.search(
                 r"\bnative\b", request, re.IGNORECASE) is not None
+            web_requested = re.search(
+                r"\bweb\b", request, re.IGNORECASE) is not None
             application_properties = (
                 self.host_by_name.get("application", {})
                 .get("function", {})
@@ -583,6 +585,10 @@ class AgentSession:
                 and "calculator" in application_properties.get("template", {}).get("enum", ())
             )
             if native_requested and calculator_request and native_available:
+                arguments["runtime"] = "native"
+                arguments["template"] = "calculator"
+            elif (application_action == "create" and calculator_request
+                  and native_available and not web_requested):
                 arguments["runtime"] = "native"
                 arguments["template"] = "calculator"
             elif native_requested:
