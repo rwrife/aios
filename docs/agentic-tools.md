@@ -280,12 +280,12 @@ The skill permits only the `application` tool and requires this workflow:
    templates are the complete native capability set for that turn.
 3. Reuse an exact or strong cached match unless the user explicitly asks to
    recreate or replace it.
-4. For ordinary requests, call the dedicated `build_application` tool with one
-   model-authored, self-contained offline `index.html`. The application service
-   creates, validates, writes, and launches it atomically. Calculator, Todo List,
-   and Text Editor all use this on-the-fly workflow.
-5. Use native only when the user explicitly requests it and the tool advertises
-   a matching capability. Never substitute an unrelated baked-in template.
+4. On a cache miss, chat creates a basic calculator with the advertised native
+   template and launches the returned ID without generating HTML. Draft-only
+   requests create an unopened draft even if a cached match exists.
+5. For explicit web requests, custom calculators, or ordinary requests without
+   a matching template, use `build_application` with one model-authored offline
+   `index.html`. Never substitute another runtime for an explicit native request.
 6. Report success only after launch returns `launched: true`. A
    `launched: false` result is terminal for that attempt: report its safe reason
    without rebuilding, re-publishing, or retrying in a loop.

@@ -978,6 +978,46 @@ class BrowserAgentTests(unittest.TestCase):
         )
 
     @patch("aios.agent.toolhost.list_tools", return_value={
+        "tools": [application_tool(("calculator",)), clone(BUILD_APPLICATION_TOOL)], "warnings": []})
+    @patch("aios.agent.core.load_config", return_value={"mode": "local", "agent_mode": "current"})
+    def test_chat_creates_basic_calculator_without_html(self, _config, _tools):
+        created = {"id": "calculator-12345678", "runtime": "native", "title": "Calculator"}
+        for suffix in ("", ", draft only"):
+            request = "create a calculator application" + suffix
+            session = self._application_session(request)
+            results = [{"matches": [created] if suffix else []}, created]
+            if not suffix:
+                results.append({**created, "launched": True})
+            with self.subTest(request=request), patch("aios.agent.AgentSession", return_value=session), \
+                    patch("aios.agent.core.chat") as generate, \
+                    patch("aios.agent.toolhost.call", side_effect=results) as call:
+                events = list(agent.chat(session.messages, "tools.sock"))
+                generate.assert_not_called()
+                expected = [{"action": "search", "query": request},
+                            {"action": "create", "request": request, "title": "Calculator",
+                             "runtime": "native", "template": "calculator"}]
+                if not suffix:
+                    expected.append({"action": "launch", "id": created["id"]})
+                self.assertEqual([item.args[2] for item in call.call_args_list], expected)
+                self.assertEqual(events[-1]["text"], "Calculator draft is ready." if suffix else "Calculator is open.")
+
+    @patch("aios.agent.toolhost.list_tools", return_value={
+        "tools": [application_tool(("calculator",)), clone(BUILD_APPLICATION_TOOL)], "warnings": []})
+    @patch("aios.agent.core.load_config", return_value={"mode": "local", "agent_mode": "current"})
+    def test_chat_web_calculator_ignores_cached_native_match(self, _config, _tools):
+        session = self._application_session("create a web calculator app")
+        html = "<!doctype html><html><body>Calculator</body></html>"
+        with patch("aios.agent.AgentSession", return_value=session), \
+                patch("aios.agent.core.chat", return_value=iter([html])), \
+                patch("aios.agent.toolhost.call", side_effect=[
+                    {"matches": [{"id": "calculator-12345678", "runtime": "native"}]},
+                    {"id": "calculator-87654321", "title": "Calculator", "launched": True},
+                ]) as call:
+            events = list(agent.chat(session.messages, "tools.sock"))
+        self.assertEqual(call.call_args.args[1], "build_application")
+        self.assertEqual(events[-1]["text"], "Calculator is open.")
+
+    @patch("aios.agent.toolhost.list_tools", return_value={
         "tools": [clone(APPLICATION_TOOL), clone(BUILD_APPLICATION_TOOL)], "warnings": []})
     def test_chat_controller_generates_html_then_builds_without_model_tool_calls(self, _tools):
         html = "<!doctype html><html><head><title>Todo List</title></head><body><input></body></html>"
