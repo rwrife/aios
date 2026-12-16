@@ -256,7 +256,7 @@ class SkillsTests(unittest.TestCase):
         self.assertNotIn("Compatibility:", skill.instructions)
         self.assertIn("Search first for an existing cached app", skill.instructions)
         self.assertIn("Inspect the advertised `application` tool schema", skill.instructions)
-        self.assertIn("Use a native runtime only when the user explicitly requests native", skill.instructions)
+        self.assertIn("Prefer an advertised native template for a matching simple utility", skill.instructions)
         self.assertIn("self-contained `index.html`", skill.instructions)
         self.assertIn("call `build_application` with exactly one complete", skill.instructions)
         self.assertIn("Use no remote resources, external packages, CDN dependencies", skill.instructions)

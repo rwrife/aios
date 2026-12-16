@@ -787,21 +787,41 @@ class BrowserAgentTests(unittest.TestCase):
     @patch("aios.agent.toolhost.list_tools", return_value={
         "tools": [application_tool(("calculator",))], "warnings": []})
     def test_application_create_defaults_routine_metadata_from_user_request(self, _list_tools):
-        for request, arguments, expected_title in (
+        for request, arguments, expected_title, expected_runtime, expected_template in (
             (
                 "create a calculator app",
                 {"action": "create"},
                 "Calculator",
+                "native",
+                "calculator",
             ),
             (
                 "I need a note taking application",
                 {"action": "create"},
                 "Note Taking",
+                "web",
+                None,
             ),
             (
                 "create a todo list app",
                 {"action": "create", "runtime": "native", "template": "calculator"},
                 "Todo List",
+                "web",
+                None,
+            ),
+            (
+                "create a web calculator app",
+                {"action": "create"},
+                "Calculator",
+                "web",
+                None,
+            ),
+            (
+                "create a native calculator app",
+                {"action": "create"},
+                "Calculator",
+                "native",
+                "calculator",
             ),
         ):
             with self.subTest(request=request):
@@ -817,15 +837,36 @@ class BrowserAgentTests(unittest.TestCase):
                     **arguments,
                     "title": expected_title,
                     "request": request,
+                    "runtime": expected_runtime,
                 }
-                if "native" in request:
-                    expected.update({"runtime": "native", "template": "calculator"})
+                if expected_template is not None:
+                    expected["template"] = expected_template
                 else:
-                    expected.update({"runtime": "web"})
                     expected.pop("template", None)
                 call.assert_called_once_with("tools.sock", "application", expected)
                 self.assertNotIn("title", arguments)
                 self.assertNotIn("request", arguments)
+
+    @patch("aios.agent.toolhost.list_tools", return_value={
+        "tools": [application_tool()], "warnings": []})
+    def test_calculator_defaults_to_web_when_native_template_is_unavailable(self, _list_tools):
+        session = agent.AgentSession(
+            [{"role": "user", "content": "create a calculator app"}],
+            "tools.sock",
+            catalog=[],
+        )
+        session.tools()
+        with patch("aios.agent.toolhost.call", return_value={"id": "draft-1"}) as call:
+            self.assertEqual(
+                session.dispatch("application", {"action": "create"}),
+                {"id": "draft-1"},
+            )
+        call.assert_called_once_with("tools.sock", "application", {
+            "action": "create",
+            "title": "Calculator",
+            "request": "create a calculator app",
+            "runtime": "web",
+        })
 
     @patch("aios.agent.core.load_config", return_value={"mode": "local", "model": "test"})
     @patch("aios.agent.toolhost.list_tools", return_value={
@@ -935,6 +976,46 @@ class BrowserAgentTests(unittest.TestCase):
                 },
             ],
         )
+
+    @patch("aios.agent.toolhost.list_tools", return_value={
+        "tools": [application_tool(("calculator",)), clone(BUILD_APPLICATION_TOOL)], "warnings": []})
+    @patch("aios.agent.core.load_config", return_value={"mode": "local", "agent_mode": "current"})
+    def test_chat_creates_basic_calculator_without_html(self, _config, _tools):
+        created = {"id": "calculator-12345678", "runtime": "native", "title": "Calculator"}
+        for suffix in ("", ", draft only"):
+            request = "create a calculator application" + suffix
+            session = self._application_session(request)
+            results = [{"matches": [created] if suffix else []}, created]
+            if not suffix:
+                results.append({**created, "launched": True})
+            with self.subTest(request=request), patch("aios.agent.AgentSession", return_value=session), \
+                    patch("aios.agent.core.chat") as generate, \
+                    patch("aios.agent.toolhost.call", side_effect=results) as call:
+                events = list(agent.chat(session.messages, "tools.sock"))
+                generate.assert_not_called()
+                expected = [{"action": "search", "query": request},
+                            {"action": "create", "request": request, "title": "Calculator",
+                             "runtime": "native", "template": "calculator"}]
+                if not suffix:
+                    expected.append({"action": "launch", "id": created["id"]})
+                self.assertEqual([item.args[2] for item in call.call_args_list], expected)
+                self.assertEqual(events[-1]["text"], "Calculator draft is ready." if suffix else "Calculator is open.")
+
+    @patch("aios.agent.toolhost.list_tools", return_value={
+        "tools": [application_tool(("calculator",)), clone(BUILD_APPLICATION_TOOL)], "warnings": []})
+    @patch("aios.agent.core.load_config", return_value={"mode": "local", "agent_mode": "current"})
+    def test_chat_web_calculator_ignores_cached_native_match(self, _config, _tools):
+        session = self._application_session("create a web calculator app")
+        html = "<!doctype html><html><body>Calculator</body></html>"
+        with patch("aios.agent.AgentSession", return_value=session), \
+                patch("aios.agent.core.chat", return_value=iter([html])), \
+                patch("aios.agent.toolhost.call", side_effect=[
+                    {"matches": [{"id": "calculator-12345678", "runtime": "native"}]},
+                    {"id": "calculator-87654321", "title": "Calculator", "launched": True},
+                ]) as call:
+            events = list(agent.chat(session.messages, "tools.sock"))
+        self.assertEqual(call.call_args.args[1], "build_application")
+        self.assertEqual(events[-1]["text"], "Calculator is open.")
 
     @patch("aios.agent.toolhost.list_tools", return_value={
         "tools": [clone(APPLICATION_TOOL), clone(BUILD_APPLICATION_TOOL)], "warnings": []})
