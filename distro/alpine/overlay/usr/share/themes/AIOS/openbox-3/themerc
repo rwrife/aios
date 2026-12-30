@@ -4,7 +4,7 @@
 border.width: 1
 padding.width: 24
 padding.height: 18
-window.handle.width: 0
+window.handle.width: 6
 window.client.padding.width: 0
 window.label.text.justify: Left
 

@@ -109,6 +109,8 @@ class TerminalThemeTests(unittest.TestCase):
         self.assertIn("window.active.label.text.color: #f1f5f6", theme)
         self.assertIn("window.active.button.hover.image.color: #b2c3cd", theme)
         self.assertIn("border.width: 1", theme)
+        # A zero-width handle leaves only the one-pixel border as a resize target.
+        self.assertIn("window.handle.width: 6", theme)
         self.assertIn("<keepBorder>yes</keepBorder>", openbox)
         self.assertIn("<titleLayout>LMC</titleLayout>", openbox)
         self.assertIn('<application class="AIOS-Terminal">', openbox)
