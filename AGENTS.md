@@ -69,6 +69,9 @@ repository.
 - Decorated windows use the AIOS Openbox theme and its one-pixel border.
   Keep native browser, terminal, and other OS-level frames square; compositor
   rounding clips their border corners on XRender.
+- Keep the Openbox theme's 6 px bottom handle. Its edge and corner grips are
+  the practical resize targets for native windows; the one-pixel side borders
+  are too narrow to grab reliably.
 - Match `Theme.windowRadius` (16 px) on both the surface and outline of
   frameless QML windows, including Chat and Settings.
 - Preserve the session's automatic GLX/XRender renderer selection.
